@@ -1,0 +1,46 @@
+version: "3.9"
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file:
+      - server/.env
+    environment:
+      - PORT=3002
+      - DB_HOST=sql-proxy
+    depends_on:
+      - sql-proxy
+    ports:
+      - "3002:3002"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_API_URL: /api
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  sql-proxy:
+    image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.11.4
+    command:
+      - "--address=0.0.0.0"
+      - "--port=3306"
+      - "${CLOUD_SQL_CONNECTION_NAME}"
+      - "--credentials-file=/secrets/key.json"
+    volumes:
+      - ${SERVICE_ACCOUNT_KEY_FILE:-./gcp/key.json}:/secrets/key.json:ro
+    expose:
+      - "3306"
+    restart: unless-stopped
+
+networks:
+  default:
+    name: cofm-net
